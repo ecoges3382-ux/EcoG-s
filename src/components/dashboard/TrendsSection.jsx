@@ -22,7 +22,7 @@ function TickBord({ x, y, payload, index, visibleTicksCount }) {
   return <text x={x} y={y + 14} textAnchor={ancre} fontSize={11} fill="var(--muted)">{payload.value}</text>;
 }
 
-// Courbe en aire : trait fin, petits points, et un léger dégradé de la couleur du trait vers la transparence.
+// Courbe en aire : trait fin, petits points pleins aux articulations, et un léger dégradé de la couleur du trait vers la transparence.
 // Les couleurs viennent des variables du thème, donc elles suivent le mode clair ou sombre (et la couleur choisie par l'utilisateur).
 function CourbeAire({ data, couleur, hauteur, formatAxe, domaine, ticksY, tooltip }) {
   const id = `degrade-${useId().replace(/:/g, '')}`;
@@ -43,8 +43,8 @@ function CourbeAire({ data, couleur, hauteur, formatAxe, domaine, ticksY, toolti
             tickFormatter={formatAxe} domain={domaine} ticks={ticksY} tickCount={4} />
           <Tooltip content={tooltip} cursor={{ stroke: 'var(--line-strong)', strokeWidth: 1, strokeDasharray: '3 3' }} />
           <Area type="linear" dataKey="value" stroke={couleur} strokeWidth={2} fill={`url(#${id})`} isAnimationActive={false}
-            dot={{ r: 3.5, fill: '#FFFFFF', stroke: couleur, strokeWidth: 1.5 }}
-            activeDot={{ r: 5, fill: '#FFFFFF', stroke: couleur, strokeWidth: 2 }} />
+            dot={{ r: 2.5, fill: couleur, fillOpacity: 1, stroke: 'none' }}
+            activeDot={{ r: 4, fill: couleur, fillOpacity: 1, stroke: 'none' }} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
