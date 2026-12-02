@@ -1,12 +1,55 @@
-import { useEffect, useState } from 'react';
-import { 
-  ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip 
-} from 'recharts';
+import { useEffect, useId, useState } from 'react';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import { supabase } from '../../lib/supabase.js';
 import { fmtF } from '../../lib/utils.js';
 import { guardedFetch } from '../../lib/offlineCache.js';
 import { buildMonthsForChart } from './DashboardUI.jsx';
 import { lireTout } from '../../lib/fetchAll.js';
+
+// Montant court pour l'axe : 19 000 → « 19 K », 37 900 → « 37,9 K », 1 250 000 → « 1,3 M ». Le zéro n'est pas écrit (la ligne de base suffit).
+const COURT = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+export function montantCourt(n) {
+  const v = Number(n) || 0;
+  if (v === 0) return '';
+  if (Math.abs(v) >= 1e6) return `${COURT.format(v / 1e6)} M`;
+  if (Math.abs(v) >= 1e3) return `${COURT.format(v / 1e3)} K`;
+  return COURT.format(v);
+}
+
+// Seuls le premier et le dernier mois sont écrits sous l'axe, calés sur les bords (le détail est dans l'infobulle).
+function TickBord({ x, y, payload, index, visibleTicksCount }) {
+  const ancre = index === 0 ? 'start' : index === visibleTicksCount - 1 ? 'end' : 'middle';
+  return <text x={x} y={y + 14} textAnchor={ancre} fontSize={11} fill="var(--muted)">{payload.value}</text>;
+}
+
+// Courbe en aire : trait fin, petits points pleins aux articulations, et un léger dégradé de la couleur du trait vers la transparence.
+// Les couleurs viennent des variables du thème, donc elles suivent le mode clair ou sombre (et la couleur choisie par l'utilisateur).
+function CourbeAire({ data, couleur, hauteur, formatAxe, domaine, ticksY, tooltip }) {
+  const id = `degrade-${useId().replace(/:/g, '')}`;
+  const bords = data.length ? [data[0].name, data[data.length - 1].name] : [];
+  return (
+    <div style={{ width: '100%', height: hauteur }}>
+      <ResponsiveContainer>
+        <AreaChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" style={{ stopColor: couleur, stopOpacity: 0.26 }} />
+              <stop offset="100%" style={{ stopColor: couleur, stopOpacity: 0 }} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="var(--line-strong)" />
+          <XAxis dataKey="name" ticks={bords} interval={0} tick={<TickBord />} tickLine={false} axisLine={{ stroke: 'var(--line-strong)' }} height={26} padding={{ left: 6, right: 6 }} />
+          <YAxis orientation="right" axisLine={false} tickLine={false} width={48} tick={{ fontSize: 11, fill: 'var(--muted)' }}
+            tickFormatter={formatAxe} domain={domaine} ticks={ticksY} tickCount={4} />
+          <Tooltip content={tooltip} cursor={{ stroke: 'var(--line-strong)', strokeWidth: 1, strokeDasharray: '3 3' }} />
+          <Area type="linear" dataKey="value" stroke={couleur} strokeWidth={2} fill={`url(#${id})`} isAnimationActive={false}
+            dot={{ r: 2.5, fill: couleur, fillOpacity: 1, stroke: 'none' }}
+            activeDot={{ r: 4, fill: couleur, fillOpacity: 1, stroke: 'none' }} />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
 
 export default function TrendsSection({ schoolYear, attendance, finance = true }) {
   const [payments, setPayments] = useState(null);
@@ -102,24 +145,8 @@ export default function TrendsSection({ schoolYear, attendance, finance = true }
               <p style={{ margin: 0, fontSize: 12.5, color: 'var(--muted)', fontStyle: 'italic' }}>Aucun paiement enregistré sur cette période.</p>
             </div>
           ) : (
-            <div style={{ width: '100%', height: 180 }}>
-              <ResponsiveContainer>
-                <LineChart data={paymentsData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--line)" />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--muted)' }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'var(--muted)' }} tickFormatter={(val) => val > 1000 ? `${val / 1000}k` : val} />
-                  <Tooltip content={<CustomTooltip isCurrency={true} />} cursor={{ stroke: 'var(--line)', strokeWidth: 1, strokeDasharray: '3 3' }} />
-                  <Line 
-                    type="linear" 
-                    dataKey="value" 
-                    stroke="var(--forest-text)" 
-                    strokeWidth={3} 
-                    dot={{ r: 4, fill: 'var(--paper)', stroke: 'var(--forest-text)', strokeWidth: 2 }} 
-                    activeDot={{ r: 6, fill: 'var(--forest-text)' }} 
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+            <CourbeAire data={paymentsData} couleur="var(--forest-text)" hauteur={180} formatAxe={montantCourt} domaine={[0, 'auto']}
+              tooltip={<CustomTooltip isCurrency={true} />} />
           )}
           <p style={{ margin: '8px 0 0', fontSize: 11.5, color: 'var(--muted)' }}>Inclut tous les paiements enregistrés : écolage, frais connexes, inscriptions et autres.</p>
         </div>
@@ -138,24 +165,8 @@ export default function TrendsSection({ schoolYear, attendance, finance = true }
               <p style={{ margin: 0, fontSize: 12.5, color: 'var(--muted)', fontStyle: 'italic' }}>Aucun appel enregistré sur cette période.</p>
             </div>
           ) : (
-            <div style={{ width: '100%', height: 150 }}>
-              <ResponsiveContainer>
-                <LineChart data={presenceData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--line)" />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--muted)' }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'var(--muted)' }} domain={[0, 100]} />
-                  <Tooltip content={<CustomTooltip isCurrency={false} />} cursor={{ stroke: 'var(--line)', strokeWidth: 1, strokeDasharray: '3 3' }} />
-                  <Line 
-                    type="linear" 
-                    dataKey="value" 
-                    stroke="var(--gold)" 
-                    strokeWidth={3} 
-                    dot={{ r: 4, fill: 'var(--paper)', stroke: 'var(--gold)', strokeWidth: 2 }} 
-                    activeDot={{ r: 6, fill: 'var(--gold)' }} 
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+            <CourbeAire data={presenceData} couleur="var(--gold)" hauteur={150} formatAxe={(v) => (v ? `${v} %` : '')} domaine={[0, 100]} ticksY={[0, 50, 100]}
+              tooltip={<CustomTooltip isCurrency={false} />} />
           )}
         </div>
       </div>

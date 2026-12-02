@@ -72,3 +72,15 @@ describe('évolution des moyennes', () => {
     expect(trendSummary([])).toBeNull();
   });
 });
+
+describe('axe des revenus (tendances mensuelles)', () => {
+  it('écrit les montants en court, à la française, sans le zéro', async () => {
+    const { montantCourt } = await import('../src/components/dashboard/TrendsSection.jsx');
+    expect(montantCourt(0)).toBe('');
+    expect(montantCourt(750)).toBe('750');
+    expect(montantCourt(19000)).toBe('19 K');
+    expect(montantCourt(37900)).toBe('37,9 K');
+    expect(montantCourt(3500000)).toBe('3,5 M');
+    expect(montantCourt('10500000')).toBe('10,5 M');
+  });
+});
