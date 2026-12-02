@@ -16,13 +16,6 @@ export function montantCourt(n) {
   return COURT.format(v);
 }
 
-// Mois pas encore commencés : la courbe s'arrête au mois en cours (sinon elle tomberait à 0, ce qui fait croire à une chute).
-// Les clés de mois sont au format « AAAA-MM », donc la comparaison de texte suit l'ordre des dates.
-export function moisFutur(cle, maintenant = new Date()) {
-  const enCours = `${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, '0')}`;
-  return cle > enCours;
-}
-
 // Seuls le premier et le dernier mois sont écrits sous l'axe, calés sur les bords (le détail est dans l'infobulle).
 function TickBord({ x, y, payload, index, visibleTicksCount }) {
   const ancre = index === 0 ? 'start' : index === visibleTicksCount - 1 ? 'end' : 'middle';
@@ -91,15 +84,14 @@ export default function TrendsSection({ schoolYear, attendance, finance = true }
 
   const paymentsData = months.map((m) => ({
     name: m.label,
-    value: moisFutur(m.key) ? null : dataToUse
+    value: dataToUse
       .filter((p) => p.date && p.date.startsWith(m.key))
       .reduce((a, p) => a + Number(p.montant), 0),
   }));
 
-  const totalPayments = paymentsData.reduce((a, d) => a + (d.value || 0), 0);
+  const totalPayments = paymentsData.reduce((a, d) => a + d.value, 0);
 
   const presenceData = months.map((m) => {
-    if (moisFutur(m.key)) return { name: m.label, value: null, hasData: false };
     const records = (attendance || []).filter((r) => r.date && r.date.startsWith(m.key));
     if (records.length === 0) return { name: m.label, value: 0, hasData: false };
     const presents = records.filter((r) => r.statut === 'present' || r.statut === 'retard').length;
@@ -108,7 +100,7 @@ export default function TrendsSection({ schoolYear, attendance, finance = true }
   const monthsWithData = presenceData.filter((d) => d.hasData);
 
   const CustomTooltip = ({ active, payload, label, isCurrency }) => {
-    if (active && payload && payload.length && payload[0].value != null) {
+    if (active && payload && payload.length) {
       return (
         <div style={{ background: 'var(--ink)', padding: '8px 12px', borderRadius: 8, color: 'var(--on-ink)', boxShadow: '0 4px 12px rgba(0,0,0,0.2)' }}>
           <p style={{ margin: '0 0 4px', fontSize: 12, fontWeight: 600, color: 'var(--on-ink)', opacity: 0.7 }}>{label}</p>

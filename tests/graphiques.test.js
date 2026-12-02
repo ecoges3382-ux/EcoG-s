@@ -84,16 +84,3 @@ describe('axe des revenus (tendances mensuelles)', () => {
     expect(montantCourt('10500000')).toBe('10,5 M');
   });
 });
-
-describe('tendances mensuelles : la courbe s\'arrête au mois en cours', () => {
-  it('un mois après le mois en cours est « futur », le mois en cours et les précédents non', async () => {
-    const { moisFutur } = await import('../src/components/dashboard/TrendsSection.jsx');
-    const le2dec = new Date(2026, 11, 2);
-    expect(moisFutur('2027-01', le2dec)).toBe(true);
-    expect(moisFutur('2026-12', le2dec)).toBe(false);
-    expect(moisFutur('2026-11', le2dec)).toBe(false);
-    expect(moisFutur('2025-08', le2dec)).toBe(false);
-    // une année scolaire déjà terminée s'affiche en entier
-    expect(['2024-08', '2025-07'].some((k) => moisFutur(k, le2dec))).toBe(false);
-  });
-});
