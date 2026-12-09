@@ -30,5 +30,11 @@
       "source": "/((?!version\\.json$).*)",
       "destination": "/index.html"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/ping",
+      "schedule": "17 5 * * *"
+    }
   ]
 }
